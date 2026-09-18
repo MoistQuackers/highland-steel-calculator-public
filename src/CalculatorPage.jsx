@@ -91,6 +91,10 @@ const CalculatorPage = () => {
   const [bungalowQty, setBungalowQty] = useState('');
   const [duplexQty, setDuplexQty] = useState('');
 
+  const [miniBoxHalf, setMiniBoxHalf] = useState(false);
+  const [bungalowHalf, setBungalowHalf] = useState(false);
+  const [duplexHalf, setDuplexHalf] = useState(false);
+
   const stateDropdownRef = useRef(null);
   const resultsRef = useRef(null);
 
@@ -122,9 +126,9 @@ const CalculatorPage = () => {
   const conversions = parseMoney(retirementConversions);
   const ltcg = parseMoney(longTermCapitalGains);
 
-  const miniQty = parseMoney(miniBoxQty);
-  const bungalowQuantity = parseMoney(bungalowQty);
-  const duplexQuantity = parseMoney(duplexQty);
+  const miniQty = miniBoxHalf ? (miniBoxQty ? 1 : 0) : parseMoney(miniBoxQty);
+  const bungalowQuantity = bungalowHalf ? (bungalowQty ? 1 : 0) : parseMoney(bungalowQty);
+  const duplexQuantity = duplexHalf ? (duplexQty ? 1 : 0) : parseMoney(duplexQty);
 
   const totalAgi = nbi + w2 + conversions + ltcg;
   const ordinaryIncomeBase = nbi + w2 + conversions;
@@ -147,11 +151,19 @@ const CalculatorPage = () => {
 
   // ── Step 2 calculations ──────────────────────────────────────────────────
 
-  const totalOutOfPocket = (miniQty * 70000) + (bungalowQuantity * 100000) + (duplexQuantity * 130000);
+  const miniDownPer = miniBoxHalf ? 35000 : 70000;
+  const bungalowDownPer = bungalowHalf ? 50000 : 100000;
+  const duplexDownPer = duplexHalf ? 65000 : 130000;
+
+  const miniDeprPer = miniBoxHalf ? 175000 : 350000;
+  const bungalowDeprPer = bungalowHalf ? 250000 : 500000;
+  const duplexDeprPer = duplexHalf ? 325000 : 650000;
+
+  const totalOutOfPocket = (miniQty * miniDownPer) + (bungalowQuantity * bungalowDownPer) + (duplexQuantity * duplexDownPer);
   const totalUnits = miniQty + bungalowQuantity + duplexQuantity;
-  const adminAndProcessFee = totalUnits * 5000;
+  const adminAndProcessFee = totalUnits * 5000; // admin fee is per purchase, full or half — stays $5k
   const requiredCashOutlay = totalOutOfPocket + adminAndProcessFee;
-  const depreciationAmount = (miniQty * 350000) + (bungalowQuantity * 500000) + (duplexQuantity * 650000);
+  const depreciationAmount = (miniQty * miniDeprPer) + (bungalowQuantity * bungalowDeprPer) + (duplexQuantity * duplexDeprPer);
 
   // ── W-2 bonus depreciation cap ───────────────────────────────────────────
   // Depreciation applies first against Net Business Income + Retirement
@@ -350,19 +362,43 @@ const CalculatorPage = () => {
               <h3 className="text-lg font-bold text-slate-900 mb-4">Unit Inputs</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {[
-                  { label: 'MiniBox Quantity ($70k per unit)', value: miniBoxQty, set: setMiniBoxQty },
-                  { label: 'Bungalow Quantity ($100k per unit)', value: bungalowQty, set: setBungalowQty },
-                  { label: 'Duplex Quantity ($130k per unit)', value: duplexQty, set: setDuplexQty },
-                ].map(({ label, value, set }) => (
-                  <InputCard key={label} label={label}>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={value}
-                      onChange={(e) => set(sanitizeWholeNumberInput(e.target.value))}
-                      className={inputClass}
-                      placeholder="0"
-                    />
+                  { label: 'MiniBox', fullPrice: 70000, halfPrice: 35000, value: miniBoxQty, set: setMiniBoxQty, half: miniBoxHalf, setHalf: setMiniBoxHalf },
+                  { label: 'Bungalow', fullPrice: 100000, halfPrice: 50000, value: bungalowQty, set: setBungalowQty, half: bungalowHalf, setHalf: setBungalowHalf },
+                  { label: 'Duplex', fullPrice: 130000, halfPrice: 65000, value: duplexQty, set: setDuplexQty, half: duplexHalf, setHalf: setDuplexHalf },
+                ].map(({ label, fullPrice, halfPrice, value, set, half, setHalf }) => (
+                  <InputCard
+                    key={label}
+                    label={`${label} ${half ? `Half Unit ($${(halfPrice / 1000)}k)` : `Quantity ($${(fullPrice / 1000)}k per unit)`}`}
+                  >
+                    {half ? (
+                      <label className="flex items-center gap-2 cursor-pointer py-1">
+                        <input
+                          type="checkbox"
+                          checked={!!value}
+                          onChange={(e) => set(e.target.checked ? '1' : '')}
+                          className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span className="text-sm text-slate-600">Include one {label} half unit</span>
+                      </label>
+                    ) : (
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={value}
+                        onChange={(e) => set(sanitizeWholeNumberInput(e.target.value))}
+                        className={inputClass}
+                        placeholder="0"
+                      />
+                    )}
+                    <label className="flex items-center gap-2 cursor-pointer mt-3 pt-3 border-t border-slate-100">
+                      <input
+                        type="checkbox"
+                        checked={half}
+                        onChange={(e) => { setHalf(e.target.checked); set(''); }}
+                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="text-xs font-medium text-slate-500">Half Unit</span>
+                    </label>
                   </InputCard>
                 ))}
               </div>
